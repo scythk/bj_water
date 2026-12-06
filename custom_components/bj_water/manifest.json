@@ -4,10 +4,11 @@
   "version": "2.3.1",
   "codeowners": ["@WeiYang1982"],
   "dependencies": [],
+  "after_dependencies": ["recorder"],
   "documentation": "https://github.com/WeiYang1982/bj_water/blob/main/README.md",
   "iot_class": "cloud_polling",
   "config_flow": true,
-  "requirements": ["pycryptodome==3.21.0"],
+  "requirements": ["pycryptodome>=3.21.0"],
   "ssdp": [],
   "zeroconf": []
 }

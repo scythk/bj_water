@@ -1,7 +1,7 @@
 """Sensor platform for bj_water integration."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from homeassistant.components.recorder.models import (
     StatisticData,
     StatisticMetaData,
@@ -22,6 +22,7 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, LOGGER
 
@@ -50,6 +51,7 @@ SENSORS: dict[str, dict[str, object]] = {
     },
     "wastwater_treatment_price": {
         "name": "污水处理费单价",
+        "entity_id_key": "wastewater_treatment_price",
         "icon": "mdi:currency-cny",
         "unit_of_measurement": "CNY",
     },
@@ -160,6 +162,7 @@ class BJWaterBaseSensor(CoordinatorEntity):
     """Base class for bj_water sensors."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
 
     def __init__(self, coordinator: DataUpdateCoordinator, user_code: str) -> None:
         """Initialize the sensor."""
@@ -186,19 +189,18 @@ class BJWaterSensor(BJWaterBaseSensor, SensorEntity):
         super().__init__(coordinator, user_code)
         LOGGER.debug("bj_water sensor num: %s", sensor_num)
         LOGGER.debug("bj_water sensor key: %s", sensor_key)
-        # 注意：不要设置 self._attr_entity_id —— HA 的实体平台只读取 entity.entity_id，
-        # 没有 `_attr_entity_id` 这个约定，写了也不生效。实体 id 由注册表按
-        # 「设备名 + 实体名」生成（中文会被 slugify 成拼音），需要固定 id 请在
-        # 界面上改，或通过 entity_registry 预注册。
+        sensor_config = SENSORS.get(sensor_key, {})
+        entity_key = str(sensor_config.get("entity_id_key", sensor_key))
+        # 统一使用英文实体标识符：sensor.bj_water_<user_code>_<english_key>
         if sensor_num == 0:
             self._attr_unique_id = f"{DOMAIN}.{user_code}_{sensor_key}"
+            self.entity_id = f"sensor.{DOMAIN}_{user_code}_{entity_key}"
         else:
             self._attr_unique_id = f"{DOMAIN}.{user_code}_{sensor_key}_{sensor_num}"
+            self.entity_id = f"sensor.{DOMAIN}_{user_code}_{entity_key}_{sensor_num}"
         self._sensor_key = sensor_key
         self._sensor_value = sensor_value
         self._sensor_num = sensor_num
-
-        sensor_config = SENSORS.get(sensor_key, {})
 
         self._attr_name = sensor_config.get("name", sensor_key)
         if sensor_num > 0:
@@ -261,6 +263,7 @@ class BJWaterTotalUsageSensor(BJWaterBaseSensor, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator, user_code)
         self._attr_unique_id = f"{DOMAIN}.{user_code}_total_usage"
+        self.entity_id = f"sensor.{DOMAIN}_{user_code}_total_usage"
         self._attr_name = "总用水量"
         self._attr_icon = "mdi:water-pump"
         self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
@@ -318,6 +321,7 @@ class BJWaterLatestUsageSensor(BJWaterBaseSensor, SensorEntity):
         """Initialize the sensor."""
         super().__init__(coordinator, user_code)
         self._attr_unique_id = f"{DOMAIN}.{user_code}_latest_usage"
+        self.entity_id = f"sensor.{DOMAIN}_{user_code}_latest_usage"
         self._attr_name = "当期用水量"
         self._attr_icon = "mdi:water"
         self._attr_native_unit_of_measurement = UnitOfVolume.CUBIC_METERS
@@ -383,7 +387,9 @@ def _cycle_series(cycle_data: dict, field: str) -> list[tuple[datetime, float]]:
         if raw is None:
             continue
         try:
-            dt = datetime.strptime(cycle_date, "%Y-%m").replace(tzinfo=timezone.utc)
+            dt = datetime.strptime(cycle_date, "%Y-%m").replace(
+                tzinfo=dt_util.get_default_time_zone()
+            )
         except ValueError:
             continue
         series.append((dt, float(raw)))

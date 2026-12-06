@@ -385,7 +385,7 @@ class BJWater:
             # 重置账期数据，避免多次刷新时累积
             self.bill_cycle = {}
             self.info["cycle"] = {}
-            bill_list = sorted(result["data"]["months"], reverse=True)[:6]  # 倒序排列后取最近6个账单周期
+            bill_list = sorted(result["data"]["months"], reverse=True)[:12]  # 倒序排列后取最近12个账单周期
             for bill in bill_list:
                 cycle_date = datetime.strptime(bill, "%Y年%m月").date().strftime("%Y-%m")
                 self.bill_cycle[cycle_date] = bill

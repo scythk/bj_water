@@ -14,6 +14,7 @@ from homeassistant.components import persistent_notification
 
 from .bj_water import BJWater
 from .const import DOMAIN, LOGGER, UPDATE_INTERVAL, TOKEN_VALIDITY_DAYS
+from .statistics import async_update_water_statistics
 from datetime import datetime, timedelta, timezone
 
 
@@ -74,6 +75,10 @@ async def _async_update_data(hass: HomeAssistant, entry: ConfigEntry, api: BJWat
 
     _async_set_auth_status(hass, entry, "ok")
     _async_dismiss_reauth_notification(hass, entry)
+    try:
+        await async_update_water_statistics(hass, api.user_code, data)
+    except Exception as err:
+        LOGGER.warning("同步北京水费外部长期统计失败: %s", err)
     return data
 
 
@@ -143,8 +148,10 @@ class TokenValiditySensor(SensorEntity):
     def __init__(self, entry, user_code):
         """Initialize the sensor."""
         self._entry = entry
-        # 使用纯英文名称，确保 entity_id 稳定（中文会被转拼音，可能变化）
+        # 固定英文 entity_id 前缀与后缀：sensor.bj_water_<user_code>_token_validity
         self._attr_unique_id = f"{DOMAIN}.{user_code}_token_validity"
+        self.entity_id = f"sensor.{DOMAIN}_{user_code}_token_validity"
+        self._attr_has_entity_name = True
         self._attr_name = "Token Validity"
         self._attr_icon = "mdi:clock-alert"
         self._attr_native_unit_of_measurement = "days"
